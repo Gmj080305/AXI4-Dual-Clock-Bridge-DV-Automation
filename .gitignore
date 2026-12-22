@@ -1,0 +1,11 @@
+# Simulation output
+sim_build/
+results.xml
+*.vcd
+*.fst
+*.vvp
+
+# Python
+__pycache__/
+.pytest_cache/
+.venv/

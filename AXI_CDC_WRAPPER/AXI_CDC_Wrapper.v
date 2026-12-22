@@ -6,13 +6,19 @@
 //   Point-to-point AXI4 Clock Domain Crossing (CDC) bridge using 5 asynchronous 
 //   FIFOs (AW, W, B, AR, R). Passes AXI ID signals transparently through the 
 //   bridge under the assumption that the downstream slave manages ID tracking.
+//
+// Resets:
+//   Asserting either mrst_n or srst_n clears both sides of all 5 FIFOs, so
+//   everything in flight is dropped. While either is low, all VALID and READY
+//   outputs are low. The agent whose own reset was not asserted must discard its
+//   outstanding transactions too; see "Resets" in README.md.
 //-----------------------------------------------------------------------------
 
 module axi_cdc_wrapper #(
     parameter ID_WIDTH   = 4,
     parameter ADDR_WIDTH = 32,
     parameter DATA_WIDTH = 32,
-    parameter FIFO_ASIZE = 4    // FIFO depth = 2^FIFO_ASIZE
+    parameter FIFO_ASIZE = 4    // FIFO depth = 2^FIFO_ASIZE, minimum 2
 )(
     //-------------------------------------------------------------------------
     // Master Interface (mclk domain)
@@ -113,6 +119,15 @@ module axi_cdc_wrapper #(
     localparam R_W  = ID_WIDTH + DATA_WIDTH + 2 + 1;
 
     //-------------------------------------------------------------------------
+    // Resets: either input asserts both domains, each releases on its own clock
+    //-------------------------------------------------------------------------
+    wire rst_any_n = mrst_n & srst_n;
+    wire mrst_sync_n, srst_sync_n;
+
+    rst_sync u_mrst_sync (.clk(mclk), .arst_n(rst_any_n), .rst_n(mrst_sync_n));
+    rst_sync u_srst_sync (.clk(sclk), .arst_n(rst_any_n), .rst_n(srst_sync_n));
+
+    //-------------------------------------------------------------------------
     // AW Channel (mclk -> sclk)
     //-------------------------------------------------------------------------
     wire aw_wfull, aw_rempty;
@@ -130,12 +145,12 @@ module axi_cdc_wrapper #(
         .ASIZE (FIFO_ASIZE)
     ) u_aw_fifo (
         .wclk   (mclk),
-        .wrst_n (mrst_n),
+        .wrst_n (mrst_sync_n),
         .winc   (aw_winc),
         .wdata  (aw_wpkt),
         .wfull  (aw_wfull),
         .rclk   (sclk),
-        .rrst_n (srst_n),
+        .rrst_n (srst_sync_n),
         .rinc   (aw_rinc),
         .rdata  (aw_rpkt),
         .rempty (aw_rempty)
@@ -161,12 +176,12 @@ module axi_cdc_wrapper #(
         .ASIZE (FIFO_ASIZE)
     ) u_w_fifo (
         .wclk   (mclk),
-        .wrst_n (mrst_n),
+        .wrst_n (mrst_sync_n),
         .winc   (w_winc),
         .wdata  (w_wpkt),
         .wfull  (w_wfull),
         .rclk   (sclk),
-        .rrst_n (srst_n),
+        .rrst_n (srst_sync_n),
         .rinc   (w_rinc),
         .rdata  (w_rpkt),
         .rempty (w_rempty)
@@ -192,12 +207,12 @@ module axi_cdc_wrapper #(
         .ASIZE (FIFO_ASIZE)
     ) u_b_fifo (
         .wclk   (sclk),
-        .wrst_n (srst_n),
+        .wrst_n (srst_sync_n),
         .winc   (b_winc),
         .wdata  (b_wpkt),
         .wfull  (b_wfull),
         .rclk   (mclk),
-        .rrst_n (mrst_n),
+        .rrst_n (mrst_sync_n),
         .rinc   (b_rinc),
         .rdata  (b_rpkt),
         .rempty (b_rempty)
@@ -223,12 +238,12 @@ module axi_cdc_wrapper #(
         .ASIZE (FIFO_ASIZE)
     ) u_ar_fifo (
         .wclk   (mclk),
-        .wrst_n (mrst_n),
+        .wrst_n (mrst_sync_n),
         .winc   (ar_winc),
         .wdata  (ar_wpkt),
         .wfull  (ar_wfull),
         .rclk   (sclk),
-        .rrst_n (srst_n),
+        .rrst_n (srst_sync_n),
         .rinc   (ar_rinc),
         .rdata  (ar_rpkt),
         .rempty (ar_rempty)
@@ -254,12 +269,12 @@ module axi_cdc_wrapper #(
         .ASIZE (FIFO_ASIZE)
     ) u_r_fifo (
         .wclk   (sclk),
-        .wrst_n (srst_n),
+        .wrst_n (srst_sync_n),
         .winc   (r_winc),
         .wdata  (r_wpkt),
         .wfull  (r_wfull),
         .rclk   (mclk),
-        .rrst_n (mrst_n),
+        .rrst_n (mrst_sync_n),
         .rinc   (r_rinc),
         .rdata  (r_rpkt),
         .rempty (r_rempty)

@@ -1,6 +1,8 @@
 `timescale 1ns / 1ps
 //////////////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////////////
+// wrst_n and rrst_n must be asserted together: clearing only one pointer makes the
+// other side see stale entries. ASIZE must be at least 2.
 module fifo #(parameter DSIZE = 8,parameter ASIZE = 4)(
 
     input [DSIZE-1:0] wdata,
@@ -15,14 +17,22 @@ module fifo #(parameter DSIZE = 8,parameter ASIZE = 4)(
  wire [ASIZE-1:0] waddr, raddr;
  wire [ASIZE:0] wptr, rptr, w2_rptr, r2_wptr;
  
- sync_r2w sync_r2w (
+ // The full comparison needs two pointer MSBs plus at least one lower bit. A smaller
+ // ASIZE stops elaboration here, on a module that does not exist.
+ generate
+    if (ASIZE < 2) begin : g_asize_check
+        FIFO_ASIZE_must_be_at_least_2 error_asize_too_small();
+    end
+ endgenerate
+ 
+ sync_r2w #(ASIZE) sync_r2w (
     .w2_rptr(w2_rptr), 
     .rptr(rptr),
     .wclk(wclk), 
     .wrst_n(wrst_n)
     );
     
- sync_w2r sync_w2r (
+ sync_w2r #(ASIZE) sync_w2r (
     .r2_wptr(r2_wptr), 
     .wptr(wptr),
     .rclk(rclk), 

@@ -29,3 +29,13 @@ domain and contains the FIFO read pointer and empty-flag logic.
 
 6. wptr_full.v : this module is completely synchronous to the write-clock
 domain and contains the FIFO write pointer and full-flag logic.
+
+7. rst_sync.v : this is a reset synchronizer: asynchronous assertion, release synchronized to its clock. The
+FIFO itself does not instantiate it; the AXI wrapper uses one per clock domain.
+
+## USAGE NOTES:
+
+- wrst_n and rrst_n must always be asserted together. Clearing only one pointer makes the FIFO replay old
+entries. AXI_CDC_Wrapper.v shows how to derive both from two independent resets.
+- wfull is high during reset and falls on the first wclk edge after it, so nothing is accepted in reset.
+- ASIZE must be at least 2.

@@ -23,7 +23,7 @@ module wptr_full #(parameter ADDRSIZE = 4) (
  assign wfull_val=((wgraynext[ADDRSIZE] !=w2_rptr[ADDRSIZE] ) && (wgraynext[ADDRSIZE-1] !=w2_rptr[ADDRSIZE-1]) &&(wgraynext[ADDRSIZE-2:0]==w2_rptr[ADDRSIZE-2:0]));
 
  always @(posedge wclk or negedge wrst_n) begin
-    if (!wrst_n) wfull <= 1'b0;
+    if (!wrst_n) wfull <= 1'b1; // refuse writes in reset; clears on the first clock after
     else wfull <= wfull_val;
  end
 endmodule
